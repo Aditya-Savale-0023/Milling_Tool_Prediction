@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Milling Tool-Wear Monitor</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><span class="logo" aria-hidden="true"></span><div><b>Tool-Wear</b><small>Milling monitor</small></div></div>
+    <nav id="nav">
+      <button data-page="dashboard" class="active">Dashboard</button>
+      <button data-page="predict">Predict</button>
+      <button data-page="models">Models</button>
+    </nav>
+    <div class="side-foot" id="side-foot">loading…</div>
+  </aside>
+
+  <main>
+    <div id="banner"></div>
+
+    <!-- ============ DASHBOARD ============ -->
+    <section id="page-dashboard" class="page active">
+      <header class="page-head"><h1>Dashboard</h1><p>Accuracy on <b>unseen experiment cases</b> (leave-one-case-out). Every number here comes from models that never saw the case they are scored on.</p></header>
+      <div class="kpis" id="kpis"></div>
+      <div class="grid g2">
+        <div class="card"><h2>Predicted vs actual wear</h2><p class="sub">Each dot is a run. Closer to the diagonal is better. Colour = true wear stage.</p><div id="c-scatter" class="chart"></div></div>
+        <div class="card"><h2>Wear curve of one case</h2><p class="sub">Predicted while this case was held out.</p>
+          <label class="inline">Case <select id="case-select"></select></label><div id="c-case" class="chart"></div></div>
+      </div>
+      <div class="grid g3">
+        <div class="card"><h2>Stage confusion matrix</h2><p class="sub" id="cm-sub"></p><div id="c-cm" class="chart"></div></div>
+        <div class="card"><h2>Per-stage quality</h2><p class="sub">Precision, recall and F1 of the classifier.</p><div id="stage-table"></div><div id="stage-note" class="note"></div></div>
+        <div class="card"><h2>Wear distribution</h2><p class="sub">VB of all labelled runs; dashed = stage limits.</p><div id="c-hist" class="chart"></div></div>
+      </div>
+      <div class="grid g2">
+        <div class="card"><h2>What drives the prediction?</h2><p class="sub">Permutation importance on held-out cases: how much the error grows when a feature is shuffled.</p><div id="c-imp" class="chart"></div></div>
+        <div class="card"><h2>Errors</h2><p class="sub">Residual = actual − predicted VB (mm).</p><div id="c-resid" class="chart"></div></div>
+      </div>
+      <div class="card"><h2>Experiment cases</h2><div class="table-wrap"><table id="case-table"></table></div></div>
+    </section>
+
+    <!-- ============ PREDICT ============ -->
+    <section id="page-predict" class="page">
+      <header class="page-head"><h1>Predict tool wear</h1><p>Give the app one milling run and it returns the flank wear <b>VB (mm)</b> and the wear stage.</p></header>
+      <div class="grid g2 predict-grid">
+        <div class="card">
+          <div class="tabs" id="ptabs"><button class="active" data-tab="upload">Upload a run</button><button data-tab="sample">Use a stored run</button></div>
+          <form id="form-upload" class="form">
+            <label class="drop" id="drop"><input type="file" id="file" accept=".csv,.txt" hidden>
+              <span id="drop-text"><b>Choose a CSV</b> or drop it here<br><small>6 columns: smcAC, smcDC, vib_table, vib_spindle, AE_table, AE_spindle (≈9000 rows)</small></span></label>
+            <div class="row3">
+              <label>Depth of cut (mm)<select id="f-doc"><option>0.75</option><option>1.5</option></select></label>
+              <label>Feed (mm/rev)<select id="f-feed"><option>0.25</option><option>0.5</option></select></label>
+              <label>Material<select id="f-mat"><option value="1">1 – cast iron</option><option value="2">2 – steel</option></select></label>
+            </div>
+            <div class="actions"><button type="submit" class="btn primary" id="btn-upload">Predict wear</button><a class="btn ghost" href="/api/sample_run.csv">Download example CSV</a></div>
+          </form>
+          <form id="form-sample" class="form" hidden>
+            <label>Stored run<select id="sample-select"></select></label>
+            <p class="note">These runs were used for training, so this tab demonstrates the app; it does not measure accuracy.</p>
+            <div class="actions"><button type="submit" class="btn primary">Predict wear</button></div>
+          </form>
+          <div id="p-error" class="error" role="alert" hidden></div>
+        </div>
+        <div class="card" id="result-card"><div class="empty"><div class="empty-ic" aria-hidden="true"></div><p>The result appears here.</p></div></div>
+      </div>
+      <div class="card" id="signals-card" hidden><h2>Signals of this run</h2><p class="sub">Cleaned signals (corrupted samples repaired), thinned for display.</p><div class="signals" id="signals"></div></div>
+      <div class="card" id="history-card" hidden><h2>This session</h2><div class="table-wrap"><table id="history"></table></div></div>
+    </section>
+
+    <!-- ============ MODELS ============ -->
+    <section id="page-models" class="page">
+      <header class="page-head"><h1>Model comparison</h1><p>Every model is scored with leave-one-case-out validation on the same preprocessing. Click a column to sort.</p></header>
+      <div id="xgb-note"></div>
+      <div class="card"><h2>Regression — predict VB (mm)</h2><div class="grid g2 inner"><div id="c-reg-bars" class="chart"></div><div class="table-wrap"><table id="reg-table" class="sortable"></table></div></div></div>
+      <div class="card"><h2>Classification — predict wear stage</h2><div class="grid g2 inner"><div id="c-clf-bars" class="chart"></div><div class="table-wrap"><table id="clf-table" class="sortable"></table></div></div></div>
+      <div class="card"><h2>Classify directly, or predict VB and apply thresholds?</h2><div class="table-wrap"><table id="cmp-table"></table></div></div>
+    </section>
+  </main>
+</div>
+<div id="tip" class="tip" hidden></div>
+<script src="/static/charts.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
